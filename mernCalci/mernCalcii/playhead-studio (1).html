@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Playhead — Motion Graphics for SaaS Teams</title>
+<meta name="description" content="Playhead turns your product into cinematic demo, explainer, and onboarding videos — storyboarded, produced, and delivered on a fixed two-week timeline." />
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<!-- Tailwind (CDN / Play build — utility classes only, no build step) -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bg: '#FFFFFF',
+          elevated: '#F5F5F8',
+          surface: '#FFFFFF',
+          hairline: '#E4E4EA',
+          ink: '#16161A',
+          muted: '#6E6E76',
+          accent: '#6C5CE7',
+          accent2: '#FF6B4A',
+        },
+        fontFamily: {
+          display: ['"Space Grotesk"', 'sans-serif'],
+          body: ['Inter', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'monospace'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  /* ---------- Base ---------- */
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Inter', sans-serif; }
+  ::selection { background: #6C5CE7; color: #fff; }
+
+  :focus-visible {
+    outline: 2px solid #6C5CE7;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  /* ---------- Scroll reveal ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1);
+  }
+  .reveal.is-visible { opacity: 1; transform: translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+  }
+
+  /* ---------- Marquee ---------- */
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: marquee 28s linear infinite;
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  /* ---------- Timeline scrubber (hero signature) ---------- */
+  .scrubber {
+    position: relative;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #D8D8E2 10%, #D8D8E2 90%, transparent);
+  }
+  .scrubber .tick {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 8px;
+    background: #B9B9C4;
+  }
+  .scrubber .playhead {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    margin-left: -6px;
+    border-radius: 999px;
+    background: #6C5CE7;
+    box-shadow: 0 0 0 4px rgba(108,92,231,0.14), 0 0 16px rgba(108,92,231,0.45);
+    animation: scrub 6s cubic-bezier(.65,0,.35,1) infinite;
+  }
+  @keyframes scrub {
+    0%   { left: 0%; }
+    50%  { left: 100%; }
+    100% { left: 0%; }
+  }
+
+  /* ---------- Record dot pulse ---------- */
+  .rec-dot {
+    box-shadow: 0 0 0 0 rgba(255,107,74,0.6);
+    animation: pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(255,107,74,0.55); }
+    70%  { box-shadow: 0 0 0 8px rgba(255,107,74,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,107,74,0); }
+  }
+
+  /* ---------- FAQ chevrons (native <details>) ---------- */
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  details .chevron { transition: transform .25s ease; }
+  details[open] .chevron { transform: rotate(45deg); }
+  details[open] .faq-answer { grid-template-rows: 1fr; opacity: 1; padding-top: .5rem; }
+  .faq-answer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows .3s ease, opacity .3s ease;
+  }
+  .faq-answer > div { overflow: hidden; }
+
+  /* ---------- Process step active state ---------- */
+  .step-btn[data-active="true"] { background: #6C5CE7; }
+  .step-btn[data-active="true"] .step-num { background: rgba(255,255,255,0.22); color: #fff; }
+  .step-btn[data-active="true"] .step-title { color: #fff; }
+  .step-btn[data-active="true"] .step-body { max-height: 200px; opacity: 1; }
+  .step-body { max-height: 0; opacity: 0; overflow: hidden; transition: max-height .3s ease, opacity .3s ease; }
+
+  /* gradient text */
+  .grad-text {
+    background: linear-gradient(90deg, #6C5CE7, #9C8CFF);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* star rating */
+  .stars svg { display: inline-block; }
+</style>
+</head>
+
+<body class="bg-bg text-ink font-body antialiased">
+
+<!-- ============ HEADER ============ -->
+<header id="site-header" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-transparent">
+  <nav class="max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
+    <a href="#" class="flex items-center gap-2 font-display font-semibold text-lg tracking-tight">
+      <span class="w-2 h-2 rounded-full bg-accent2 rec-dot"></span>
+      Playhead
+    </a>
+    <ul class="hidden md:flex items-center gap-8 font-mono text-xs uppercase tracking-widest text-muted">
+      <li><a href="#work" class="hover:text-ink transition-colors">Work</a></li>
+      <li><a href="#process" class="hover:text-ink transition-colors">Process</a></li>
+      <li><a href="#faq" class="hover:text-ink transition-colors">FAQ</a></li>
+      <li><a href="#contact" class="hover:text-ink transition-colors">Contact</a></li>
+    </ul>
+    <a href="#contact" class="hidden md:inline-flex items-center justify-center rounded-full bg-accent hover:bg-[#7d6ef5] text-white text-sm font-semibold px-5 py-2.5 transition-colors">
+      Start a Project
+    </a>
+    <button id="menu-btn" aria-label="Toggle menu" aria-expanded="false" class="md:hidden p-2 text-ink">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg>
+    </button>
+  </nav>
+  <!-- mobile menu -->
+  <div id="mobile-menu" class="md:hidden hidden border-t border-hairline bg-bg/95 backdrop-blur">
+    <ul class="flex flex-col px-6 py-4 gap-4 font-mono text-xs uppercase tracking-widest text-muted">
+      <li><a href="#work" class="block hover:text-ink">Work</a></li>
+      <li><a href="#process" class="block hover:text-ink">Process</a></li>
+      <li><a href="#faq" class="block hover:text-ink">FAQ</a></li>
+      <li><a href="#contact" class="block text-accent">Start a Project →</a></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ HERO ============ -->
+  <section class="relative pt-32 pb-16 px-6 lg:px-10 overflow-hidden">
+    <div class="absolute top-1/3 left-1/2 -translate-x-1/2 w-[520px] h-[520px] bg-accent/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+    <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center relative">
+      <div>
+        <div class="reveal inline-flex items-center gap-2 border border-hairline bg-surface shadow-sm rounded-full px-4 py-1.5 mb-6 font-mono text-xs text-muted">
+          <span class="w-1.5 h-1.5 rounded-full bg-accent2 rec-dot"></span>
+          NOW BOOKING — Q3 SLOTS
+        </div>
+
+        <h1 class="reveal font-display font-semibold text-[42px] sm:text-[56px] leading-[1.05] tracking-tight mb-6">
+          Ship video like<br/>you ship <span class="grad-text">code</span>.
+        </h1>
+
+        <p class="reveal text-muted text-lg leading-relaxed max-w-md mb-8">
+          Playhead turns your product into cinematic demo, explainer, and onboarding videos — storyboarded, produced, and delivered on a fixed two-week timeline. No scope creep.
+        </p>
+
+        <div class="reveal flex flex-col sm:flex-row gap-3 mb-10">
+          <a href="#contact" class="inline-flex items-center justify-center rounded-full bg-accent hover:bg-[#7d6ef5] text-white font-semibold px-6 py-3.5 transition-colors">
+            Start a Project
+          </a>
+          <a href="#work" class="inline-flex items-center justify-center gap-2 rounded-full border border-hairline hover:border-accent hover:text-accent text-ink font-semibold px-6 py-3.5 transition-colors">
+            See Our Reel
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+
+        <!-- Timeline scrubber signature -->
+        <div class="reveal max-w-md">
+          <div class="flex items-center justify-between font-mono text-[11px] text-muted mb-2">
+            <span id="timecode">00:00:00</span>
+            <span>02:14:08</span>
+          </div>
+          <div class="scrubber">
+            <div class="tick" style="left:0%"></div>
+            <div class="tick" style="left:25%"></div>
+            <div class="tick" style="left:50%"></div>
+            <div class="tick" style="left:75%"></div>
+            <div class="tick" style="left:100%"></div>
+            <div class="playhead"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating testimonial cards (desktop) -->
+      <div class="hidden lg:flex relative h-[480px] items-center justify-center">
+        <div class="reveal absolute top-0 left-0 rotate-[-2deg]">
+          <div class="bg-white rounded-2xl shadow-lg border border-hairline p-5 w-[270px]">
+            <div class="stars flex items-center gap-0.5 mb-2.5">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            </div>
+            <p class="text-sm text-ink/80 leading-relaxed">"Turnaround was faster than our own internal design reviews. Exactly the video we pictured."</p>
+            <div class="mt-3.5 flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-accent/15 text-accent font-display font-semibold text-sm flex items-center justify-center shrink-0">P</div>
+              <div>
+                <p class="text-sm font-semibold leading-none">Priya</p>
+                <p class="text-xs text-muted mt-0.5">@loopline</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="reveal absolute top-[140px] right-0 z-10 rotate-[1.5deg]">
+          <div class="bg-white rounded-2xl shadow-lg border border-hairline p-5 w-[270px]">
+            <div class="stars flex items-center gap-0.5 mb-2.5">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            </div>
+            <p class="text-sm text-ink/80 leading-relaxed">"Zero back and forth. They nailed the brief on the very first storyboard pass."</p>
+            <div class="mt-3.5 flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-accent/15 text-accent font-display font-semibold text-sm flex items-center justify-center shrink-0">M</div>
+              <div>
+                <p class="text-sm font-semibold leading-none">Marcus</p>
+                <p class="text-xs text-muted mt-0.5">@northbeam</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="reveal absolute bottom-0 left-[30px] rotate-[-1deg]">
+          <div class="bg-white rounded-2xl shadow-lg border border-hairline p-5 w-[270px]">
+            <div class="stars flex items-center gap-0.5 mb-2.5">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            </div>
+            <p class="text-sm text-ink/80 leading-relaxed">"Our signup page video finally looks like the product actually feels to use."</p>
+            <div class="mt-3.5 flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-accent/15 text-accent font-display font-semibold text-sm flex items-center justify-center shrink-0">E</div>
+              <div>
+                <p class="text-sm font-semibold leading-none">Elena</p>
+                <p class="text-xs text-muted mt-0.5">@verta</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating testimonial cards (mobile, stacked) -->
+      <div class="flex lg:hidden flex-col gap-3">
+        <div class="reveal bg-white rounded-2xl shadow-lg border border-hairline p-5">
+          <div class="stars flex items-center gap-0.5 mb-2.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+          </div>
+          <p class="text-sm text-ink/80 leading-relaxed">"Turnaround was faster than our own internal design reviews. Exactly the video we pictured."</p>
+          <div class="mt-3.5 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-accent/15 text-accent font-display font-semibold text-sm flex items-center justify-center shrink-0">P</div>
+            <div>
+              <p class="text-sm font-semibold leading-none">Priya</p>
+              <p class="text-xs text-muted mt-0.5">@loopline</p>
+            </div>
+          </div>
+        </div>
+        <div class="reveal bg-white rounded-2xl shadow-lg border border-hairline p-5">
+          <div class="stars flex items-center gap-0.5 mb-2.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+          </div>
+          <p class="text-sm text-ink/80 leading-relaxed">"Zero back and forth. They nailed the brief on the very first storyboard pass."</p>
+          <div class="mt-3.5 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-accent/15 text-accent font-display font-semibold text-sm flex items-center justify-center shrink-0">M</div>
+            <div>
+              <p class="text-sm font-semibold leading-none">Marcus</p>
+              <p class="text-xs text-muted mt-0.5">@northbeam</p>
+            </div>
+          </div>
+        </div>
+        <div class="reveal bg-white rounded-2xl shadow-lg border border-hairline p-5">
+          <div class="stars flex items-center gap-0.5 mb-2.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F5A623"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>
+          </div>
+          <p class="text-sm text-ink/80 leading-relaxed">"Our signup page video finally looks like the product actually feels to use."</p>
+          <div class="mt-3.5 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-accent/15 text-accent font-display font-semibold text-sm flex items-center justify-center shrink-0">E</div>
+            <div>
+              <p class="text-sm font-semibold leading-none">Elena</p>
+              <p class="text-xs text-muted mt-0.5">@verta</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Logo marquee -->
+    <div class="reveal mt-20 max-w-7xl mx-auto">
+      <p class="font-mono text-[11px] text-muted uppercase tracking-widest mb-5">Trusted by SaaS teams at</p>
+      <div class="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+        <div class="marquee-track gap-16 items-center">
+          <!-- Set A -->
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Northbeam</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Loopline</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Verta</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Quanta Labs</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Driftwork</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Basecamp Labs</span>
+          <!-- Set B (duplicate for seamless loop) -->
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap ml-16">Northbeam</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Loopline</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Verta</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Quanta Labs</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Driftwork</span>
+          <span class="font-display font-semibold text-xl text-muted/70 whitespace-nowrap">Basecamp Labs</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SERVICES ============ -->
+  <section id="work" class="py-24 px-6 lg:px-10 border-t border-hairline">
+    <div class="max-w-7xl mx-auto">
+      <div class="reveal max-w-xl mb-12">
+        <p class="font-mono text-xs text-accent uppercase tracking-widest mb-3">00:01 — What We Make</p>
+        <h2 class="font-display font-semibold text-3xl sm:text-4xl tracking-tight">Every video type your SaaS needs</h2>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-5">
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-7 hover:border-accent/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6C5CE7" stroke-width="1.6"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg>
+          </div>
+          <h3 class="font-display font-semibold text-lg mb-2">Product Demo Videos</h3>
+          <p class="text-muted text-sm leading-relaxed">Cinematic walkthroughs of your best features — built to convert browsers into signups.</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-7 hover:border-accent/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6C5CE7" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5h.01M14.5 9.5h.01M8 14.5s1.5 2 4 2 4-2 4-2"/></svg>
+          </div>
+          <h3 class="font-display font-semibold text-lg mb-2">Explainer Videos</h3>
+          <p class="text-muted text-sm leading-relaxed">Complex ideas turned into a story anyone gets in 60 seconds or less.</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-7 hover:border-accent/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6C5CE7" stroke-width="1.6"><path d="M4 12a8 8 0 1 1 3 6.2"/><path d="M4 18v-4h4"/></svg>
+          </div>
+          <h3 class="font-display font-semibold text-lg mb-2">Landing Page Videos</h3>
+          <p class="text-muted text-sm leading-relaxed">High-converting hero videos built to turn cold traffic into paying customers.</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-7 hover:border-accent/40 transition-colors">
+          <div class="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6C5CE7" stroke-width="1.6"><path d="M12 4v6l4 2"/><circle cx="12" cy="12" r="9"/></svg>
+          </div>
+          <h3 class="font-display font-semibold text-lg mb-2">Onboarding Videos</h3>
+          <p class="text-muted text-sm leading-relaxed">Get new users to their first "aha" moment without opening a support ticket.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WHY US ============ -->
+  <section class="py-24 px-6 lg:px-10 border-t border-hairline bg-elevated/40">
+    <div class="max-w-7xl mx-auto">
+      <div class="reveal max-w-xl mb-12">
+        <p class="font-mono text-xs text-accent uppercase tracking-widest mb-3">00:02 — Why Playhead</p>
+        <h2 class="font-display font-semibold text-3xl sm:text-4xl tracking-tight">Built for founders already doing too much</h2>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-5">
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-8">
+          <p class="font-mono text-xs text-accent mb-3">10 BUSINESS DAYS</p>
+          <h3 class="font-display font-semibold text-xl mb-2">Fixed, fast timeline</h3>
+          <p class="text-muted leading-relaxed">From asset receipt to final export in 10 business days. No delays, no scope creep.</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-8">
+          <p class="font-mono text-xs text-accent mb-3">STORYBOARD FIRST</p>
+          <h3 class="font-display font-semibold text-xl mb-2">Every frame, approved</h3>
+          <p class="text-muted leading-relaxed">A full Figma storyboard walkthrough before we animate a single second. No surprises mid-production.</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-8">
+          <p class="font-mono text-xs text-accent mb-3">ONE ROUND OF NOTES</p>
+          <h3 class="font-display font-semibold text-xl mb-2">Clean feedback loop</h3>
+          <p class="text-muted leading-relaxed">Timestamped comments in Frame.io. We do the hard thinking upfront so revisions stay light.</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-8">
+          <p class="font-mono text-xs text-accent mb-3">AGENCY POLISH</p>
+          <h3 class="font-display font-semibold text-xl mb-2">At a seed-stage price</h3>
+          <p class="text-muted leading-relaxed">Series-A production value, priced for teams who haven't raised one yet.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROCESS ============ -->
+  <section id="process" class="py-24 px-6 lg:px-10 border-t border-hairline">
+    <div class="max-w-7xl mx-auto">
+      <div class="reveal max-w-xl mb-12">
+        <p class="font-mono text-xs text-accent uppercase tracking-widest mb-3">00:03 — How It Works</p>
+        <h2 class="font-display font-semibold text-3xl sm:text-4xl tracking-tight">Five steps, one timeline</h2>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-10 items-start">
+        <!-- steps -->
+        <div id="steps" class="reveal flex flex-col gap-2">
+          <button class="step-btn text-left rounded-2xl px-5 py-4 bg-elevated transition-colors" data-active="true">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="step-num w-9 h-9 rounded-lg bg-accent/10 text-accent font-mono text-xs flex items-center justify-center shrink-0">00:01</span>
+              <span class="step-title font-display font-semibold">Brief &amp; Assets</span>
+            </div>
+            <p class="step-body text-sm text-white/90 pl-12 leading-relaxed">Share your goals, brand kit, UI screens, and any references. Have a script? Send it. Don't? We'll write it together.</p>
+          </button>
+          <button class="step-btn text-left rounded-2xl px-5 py-4 bg-elevated transition-colors" data-active="false">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="step-num w-9 h-9 rounded-lg bg-accent/10 text-accent font-mono text-xs flex items-center justify-center shrink-0">00:02</span>
+              <span class="step-title font-display font-semibold text-ink">Storyboard</span>
+            </div>
+            <p class="step-body text-sm text-white/90 pl-12 leading-relaxed">A full frame-by-frame storyboard in Figma, so you see the whole video before we animate anything.</p>
+          </button>
+          <button class="step-btn text-left rounded-2xl px-5 py-4 bg-elevated transition-colors" data-active="false">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="step-num w-9 h-9 rounded-lg bg-accent/10 text-accent font-mono text-xs flex items-center justify-center shrink-0">00:03</span>
+              <span class="step-title font-display font-semibold text-ink">Sign-off Call</span>
+            </div>
+            <p class="step-body text-sm text-white/90 pl-12 leading-relaxed">A short call to walk through the storyboard live and lock the plan before production starts.</p>
+          </button>
+          <button class="step-btn text-left rounded-2xl px-5 py-4 bg-elevated transition-colors" data-active="false">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="step-num w-9 h-9 rounded-lg bg-accent/10 text-accent font-mono text-xs flex items-center justify-center shrink-0">00:04</span>
+              <span class="step-title font-display font-semibold text-ink">Production</span>
+            </div>
+            <p class="step-body text-sm text-white/90 pl-12 leading-relaxed">Animation, sound design, and motion polish — exactly what was approved in the storyboard.</p>
+          </button>
+          <button class="step-btn text-left rounded-2xl px-5 py-4 bg-elevated transition-colors" data-active="false">
+            <div class="flex items-center gap-3 mb-1">
+              <span class="step-num w-9 h-9 rounded-lg bg-accent/10 text-accent font-mono text-xs flex items-center justify-center shrink-0">00:05</span>
+              <span class="step-title font-display font-semibold text-ink">Notes &amp; Delivery</span>
+            </div>
+            <p class="step-body text-sm text-white/90 pl-12 leading-relaxed">One timestamped revision round, then final files delivered in every format you need.</p>
+          </button>
+        </div>
+
+        <!-- shot list mockup -->
+        <div class="reveal lg:sticky lg:top-24 rounded-2xl border border-hairline bg-surface shadow-sm overflow-hidden">
+          <div class="bg-accent px-6 py-4 flex items-center justify-between">
+            <p class="text-white text-xs font-mono uppercase tracking-widest">Shot List — v3</p>
+            <span class="w-2 h-2 rounded-full bg-white/70"></span>
+          </div>
+          <div class="p-6 flex flex-col gap-3 font-mono text-sm">
+            <div class="flex items-center justify-between border-b border-hairline pb-3">
+              <span class="text-muted">SHOT 01 — Logo reveal</span>
+              <span class="text-accent">✓ approved</span>
+            </div>
+            <div class="flex items-center justify-between border-b border-hairline pb-3">
+              <span class="text-muted">SHOT 02 — Dashboard pan</span>
+              <span class="text-accent">✓ approved</span>
+            </div>
+            <div class="flex items-center justify-between border-b border-hairline pb-3">
+              <span class="text-muted">SHOT 03 — Feature callout</span>
+              <span class="text-amber-600">in review</span>
+            </div>
+            <div class="flex items-center justify-between border-b border-hairline pb-3">
+              <span class="text-muted">SHOT 04 — CTA card</span>
+              <span class="text-muted/50">queued</span>
+            </div>
+            <div class="flex items-center justify-between pb-1">
+              <span class="text-muted">SHOT 05 — End card</span>
+              <span class="text-muted/50">queued</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TESTIMONIALS ============ -->
+  <section class="py-24 px-6 lg:px-10 border-t border-hairline bg-elevated/40">
+    <div class="max-w-7xl mx-auto">
+      <div class="reveal max-w-xl mb-12">
+        <p class="font-mono text-xs text-accent uppercase tracking-widest mb-3">00:04 — Client Notes</p>
+        <h2 class="font-display font-semibold text-3xl sm:text-4xl tracking-tight">Trusted by founders who needed results fast</h2>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-5">
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-accent/15 text-accent font-display font-semibold flex items-center justify-center">P</div>
+            <div>
+              <p class="text-sm font-semibold leading-none">Priya</p>
+              <p class="text-xs text-muted mt-1">@loopline</p>
+            </div>
+          </div>
+          <p class="text-sm text-ink/80 leading-relaxed">"Turnaround was faster than our own internal design reviews. Exactly the video we pictured, first try."</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-accent/15 text-accent font-display font-semibold flex items-center justify-center">M</div>
+            <div>
+              <p class="text-sm font-semibold leading-none">Marcus</p>
+              <p class="text-xs text-muted mt-1">@northbeam</p>
+            </div>
+          </div>
+          <p class="text-sm text-ink/80 leading-relaxed">"Zero back and forth. They nailed the brief on the very first storyboard pass."</p>
+        </div>
+        <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-accent/15 text-accent font-display font-semibold flex items-center justify-center">E</div>
+            <div>
+              <p class="text-sm font-semibold leading-none">Elena</p>
+              <p class="text-xs text-muted mt-1">@verta</p>
+            </div>
+          </div>
+          <p class="text-sm text-ink/80 leading-relaxed">"Our signup page video finally looks like the product actually feels to use."</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATS + FORM ============ -->
+  <section id="contact" class="py-24 px-6 lg:px-10 border-t border-hairline">
+    <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-10 items-start">
+      <div class="reveal">
+        <p class="font-mono text-xs text-accent uppercase tracking-widest mb-3">00:05 — Let's Talk</p>
+        <h2 class="font-display font-semibold text-3xl sm:text-4xl tracking-tight mb-4">Tell us about your project</h2>
+        <p class="text-muted leading-relaxed mb-8 max-w-md">Fill out the form and we'll reply within one business day with next steps and open slots.</p>
+
+        <div class="grid grid-cols-2 gap-3" id="stats">
+          <div class="rounded-xl border border-hairline bg-surface shadow-sm p-4">
+            <p class="text-[11px] text-muted mb-2">Projects this quarter</p>
+            <p class="stat-num font-display font-semibold text-3xl" data-target="24">0</p>
+          </div>
+          <div class="rounded-xl border border-hairline bg-surface shadow-sm p-4">
+            <p class="text-[11px] text-muted mb-2">Avg. delivery</p>
+            <p class="font-display font-semibold text-3xl">9<span class="text-base text-muted"> days</span></p>
+          </div>
+          <div class="rounded-xl border border-hairline bg-surface shadow-sm p-4">
+            <p class="text-[11px] text-muted mb-2">Satisfaction rate</p>
+            <p class="stat-num font-display font-semibold text-3xl" data-target="98">0</p>
+          </div>
+          <div class="rounded-xl border border-hairline bg-surface shadow-sm p-4">
+            <p class="text-[11px] text-muted mb-2">Avg. revisions</p>
+            <p class="font-display font-semibold text-3xl">0.7</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal rounded-2xl border border-hairline bg-surface shadow-sm p-6 sm:p-8">
+        <form id="lead-form" class="flex flex-col gap-4" novalidate>
+          <div class="flex flex-col gap-1.5">
+            <label for="name" class="text-sm font-semibold">Full name <span class="text-accent">*</span></label>
+            <input id="name" name="name" type="text" required placeholder="Your name"
+              class="w-full px-4 py-3 rounded-xl border border-hairline bg-bg text-ink text-sm placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent transition-colors" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="email" class="text-sm font-semibold">Email <span class="text-accent">*</span></label>
+            <input id="email" name="email" type="email" required placeholder="you@company.com"
+              class="w-full px-4 py-3 rounded-xl border border-hairline bg-bg text-ink text-sm placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent transition-colors" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="budget" class="text-sm font-semibold">Budget <span class="text-accent">*</span></label>
+            <select id="budget" name="budget" required
+              class="w-full px-4 py-3 rounded-xl border border-hairline bg-bg text-ink text-sm focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent transition-colors">
+              <option value="" disabled selected>Select a range…</option>
+              <option>Less than $800</option>
+              <option>$800–$1,500</option>
+              <option>$1,500–$3,000</option>
+              <option>$3,000–$4,500</option>
+              <option>$4,500+</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="details" class="text-sm font-semibold">Project details</label>
+            <textarea id="details" name="details" rows="3" placeholder="What are you looking to create?"
+              class="w-full px-4 py-3 rounded-xl border border-hairline bg-bg text-ink text-sm placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent transition-colors resize-none"></textarea>
+          </div>
+
+          <button type="submit" class="w-full bg-accent hover:bg-[#7d6ef5] text-white text-sm font-semibold px-6 py-3.5 rounded-full transition-colors mt-2">
+            Apply for a Project
+          </button>
+          <p id="form-status" class="text-xs text-muted leading-relaxed" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section id="faq" class="py-24 px-6 lg:px-10 border-t border-hairline bg-elevated/40">
+    <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-10">
+      <div class="reveal">
+        <p class="font-mono text-xs text-accent uppercase tracking-widest mb-3">FAQ</p>
+        <h2 class="font-display font-semibold text-3xl sm:text-4xl tracking-tight mb-4">Questions we get a lot</h2>
+        <p class="text-muted leading-relaxed">Still have one? <a href="#contact" class="text-accent hover:underline">Get in touch</a>.</p>
+      </div>
+
+      <div class="reveal flex flex-col divide-y divide-hairline">
+        <details class="py-5 group">
+          <summary class="flex items-center justify-between gap-4">
+            <span class="font-medium group-hover:text-accent transition-colors">How does the process work?</span>
+            <svg class="chevron shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </summary>
+          <div class="faq-answer"><div class="text-muted text-sm leading-relaxed">Five steps: brief and assets, storyboard, a short sign-off call, production, then one round of notes before final delivery.</div></div>
+        </details>
+        <details class="py-5 group">
+          <summary class="flex items-center justify-between gap-4">
+            <span class="font-medium group-hover:text-accent transition-colors">How long does a project take?</span>
+            <svg class="chevron shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </summary>
+          <div class="faq-answer"><div class="text-muted text-sm leading-relaxed">About 10 business days from the moment we have your final assets and an approved storyboard.</div></div>
+        </details>
+        <details class="py-5 group">
+          <summary class="flex items-center justify-between gap-4">
+            <span class="font-medium group-hover:text-accent transition-colors">What do you need from us to start?</span>
+            <svg class="chevron shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </summary>
+          <div class="faq-answer"><div class="text-muted text-sm leading-relaxed">Your brand kit, any UI screens or Figma links, and a rough sense of the story you want told. A script helps but isn't required.</div></div>
+        </details>
+        <details class="py-5 group">
+          <summary class="flex items-center justify-between gap-4">
+            <span class="font-medium group-hover:text-accent transition-colors">How many revisions are included?</span>
+            <svg class="chevron shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </summary>
+          <div class="faq-answer"><div class="text-muted text-sm leading-relaxed">One structured round via timestamped comments. Most projects need far fewer changes because the storyboard is approved up front.</div></div>
+        </details>
+        <details class="py-5 group">
+          <summary class="flex items-center justify-between gap-4">
+            <span class="font-medium group-hover:text-accent transition-colors">What's the investment?</span>
+            <svg class="chevron shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </summary>
+          <div class="faq-answer"><div class="text-muted text-sm leading-relaxed">Projects generally range from $800 to $4,500+ depending on length, complexity, and animation style.</div></div>
+        </details>
+        <details class="py-5 group">
+          <summary class="flex items-center justify-between gap-4">
+            <span class="font-medium group-hover:text-accent transition-colors">Do you work with pre-seed teams?</span>
+            <svg class="chevron shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </summary>
+          <div class="faq-answer"><div class="text-muted text-sm leading-relaxed">Yes — most of our clients are pre-seed to Series A. It's who Playhead is built for.</div></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="bg-ink text-white">
+  <div class="max-w-7xl mx-auto px-6 lg:px-10 py-14 grid md:grid-cols-4 gap-10">
+    <div class="md:col-span-2">
+      <p class="font-display font-semibold text-xl mb-3">Playhead</p>
+      <p class="text-white/60 text-sm leading-relaxed max-w-xs">Motion graphics for SaaS teams who want their product to look as good as it works.</p>
+    </div>
+    <div>
+      <p class="font-mono text-[11px] uppercase tracking-widest text-white/50 mb-4">Pages</p>
+      <ul class="flex flex-col gap-3 text-sm">
+        <li><a href="#work" class="text-white/80 hover:text-white transition-colors">Work</a></li>
+        <li><a href="#process" class="text-white/80 hover:text-white transition-colors">Process</a></li>
+        <li><a href="#contact" class="text-white/80 hover:text-white transition-colors">Contact</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="font-mono text-[11px] uppercase tracking-widest text-white/50 mb-4">Follow</p>
+      <ul class="flex flex-col gap-3 text-sm">
+        <li><a href="#" class="text-white/80 hover:text-white transition-colors">Instagram</a></li>
+        <li><a href="#" class="text-white/80 hover:text-white transition-colors">TikTok</a></li>
+        <li><a href="#" class="text-white/80 hover:text-white transition-colors">YouTube</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="max-w-7xl mx-auto px-6 lg:px-10 py-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+    <p class="text-xs text-white/40">© 2026 Playhead Studio. All rights reserved.</p>
+    <p class="text-xs text-white/40 font-mono">Motion Graphics for SaaS</p>
+  </div>
+</footer>
+
+<script>
+  // ---------- Mobile menu ----------
+  const menuBtn = document.getElementById('menu-btn');
+  const mobileMenu = document.getElementById('mobile-menu');
+  menuBtn.addEventListener('click', () => {
+    const open = mobileMenu.classList.toggle('hidden') === false;
+    menuBtn.setAttribute('aria-expanded', String(open));
+  });
+  mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+
+  // ---------- Header shrink on scroll ----------
+  const header = document.getElementById('site-header');
+  const onScroll = () => {
+    if (window.scrollY > 12) {
+      header.classList.add('bg-bg/85', 'backdrop-blur', 'border-hairline');
+    } else {
+      header.classList.remove('bg-bg/85', 'backdrop-blur', 'border-hairline');
+    }
+  };
+  document.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // ---------- Scroll reveal ----------
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // ---------- Timecode readout ----------
+  const timecodeEl = document.getElementById('timecode');
+  let frame = 0;
+  setInterval(() => {
+    frame += 2;
+    const totalSeconds = Math.floor(frame / 30);
+    const h = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+    const s = String(totalSeconds % 60).padStart(2, '0');
+    timecodeEl.textContent = h + ':' + m + ':' + s;
+    if (totalSeconds >= 6) frame = 0;
+  }, 66);
+
+  // ---------- Process step switcher ----------
+  const stepBtns = document.querySelectorAll('.step-btn');
+  stepBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stepBtns.forEach(b => b.dataset.active = 'false');
+      btn.dataset.active = 'true';
+    });
+  });
+
+  // ---------- Stat counters ----------
+  const statEls = document.querySelectorAll('.stat-num');
+  const statIO = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      const target = parseInt(el.dataset.target, 10);
+      let current = 0;
+      const step = Math.max(1, Math.round(target / 40));
+      const timer = setInterval(() => {
+        current += step;
+        if (current >= target) { current = target; clearInterval(timer); }
+        el.textContent = current + (target === 98 ? '%' : '');
+      }, 25);
+      statIO.unobserve(el);
+    });
+  }, { threshold: 0.6 });
+  statEls.forEach(el => statIO.observe(el));
+
+  // ---------- Lead form (client-side only — wire to your own backend/service) ----------
+  const form = document.getElementById('lead-form');
+  const status = document.getElementById('form-status');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) {
+      status.textContent = 'Please fill out all required fields.';
+      status.classList.add('text-accent2');
+      return;
+    }
+    // NOTE: this is a static front end — no server is wired up.
+    // Point this at a form backend (e.g. your own API, Formspree, Getform) to actually receive submissions.
+    status.classList.remove('text-accent2');
+    status.textContent = "Thanks — we'll reply within one business day.";
+    form.reset();
+  });
+</script>
+
+</body>
+</html>
